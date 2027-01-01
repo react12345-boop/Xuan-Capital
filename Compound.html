@@ -1,0 +1,45 @@
+<!doctype html><html lang="zh-CN"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1"><title>复利 · 资本配置</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1280px;padding:0 4% 36px;background:#0b101a;color:#edf2fd;font:14px/1.6 "Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}header,.row,footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}header{height:76px;border-bottom:1px solid #253043}strong{font-size:21px}em{font-style:normal;color:#43debc}small,footer,p,label{color:#99a9bf;font-size:13px}h1{font-size:26px;margin:26px 0 2px}p{margin:0 0 20px}main{display:grid;grid-template-columns:2fr 1fr;gap:16px}section{padding:22px;background:#131b2a;border:1px solid #263247;border-radius:13px;min-width:0}h2{font-size:16px;margin:0 0 15px}input,button{background:#0c1422;color:white;border:1px solid #344258;border-radius:6px;padding:9px;font:inherit;min-width:0}input{width:100%;margin:5px 0 12px}button{cursor:pointer;padding:6px 13px}button:hover,input:focus{border-color:#40dabc}#save{background:#45dbba;color:#071b1c;font-weight:bold}.fields,.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.stats b{display:block;font-size:clamp(17px,2vw,28px);overflow-wrap:anywhere}.stats{margin:22px 0}svg{width:100%;display:block}article{display:grid;grid-template-columns:1.25fr 1fr 1fr;align-items:center;gap:10px;margin:9px 0}article input{margin:0;text-align:right}i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px}#bar{display:flex;height:12px;overflow:hidden;border-radius:5px;margin:20px 0}footer{margin:18px 0}#hint{color:#ffcb78}#diff{background:#1c293e;padding:14px;border-radius:8px;margin-top:16px} @media(max-width:850px){main{grid-template-columns:1fr}section{padding:14px}.stats b{font-size:16px}small,label{font-size:12px}header{height:65px}}
+</style>
+<header><strong><em>◢</em> 复利 <small>　个人资本工作台</small></strong><div><button id="reset">恢复示例</button> <button id="save">保存到本机</button></div></header>
+<h1>长期配置实验室</h1><p id="status">示例方案 · 手动输入 · 金额统一折合人民币</p>
+<main><section><div class="row"><h2>财富增长路径</h2><small id="period"></small></div>
+<div class="stats"><div><small>累计投入（万）</small><b id="cost"></b></div><div><small>期末资产（万）</small><b style="color:#43debc" id="end"></b></div><div><small>复利净收益（万）</small><b id="gain"></b></div></div>
+<small><em>━━ 资产总额</em>　 ┄┄ 累计投入　 ·　单位 万元</small>
+<svg viewBox="0 0 660 280" id="plot" aria-label="逐年资产与累计投入曲线"></svg>
+<label>查看第 <span id="yr"></span> 年<input type="range" min="0" max="20" value="10" id="cursor" style="accent-color:#41dfbd"></label><div id="read"></div><div id="diff"></div></section>
+<section><h2>起点与现金流</h2><div class="fields" id="fields"></div>
+<h2>全球资产组合</h2><div id="bar"></div><article><small>资产类别</small><small>权重 %</small><small>年回报 %</small></article><div id="assets"></div><div id="hint"></div><small id="rate"></small></section></main>
+<footer>模拟假设 · 每月末投入，按目标权重每月再平衡，收益再投资。回报以人民币计，未计税费和通胀。<br>无实时行情。仅在点击保存后写入当前浏览器，未加密。恢复示例不会覆盖已保存值，除非再次保存。</footer>
+<script>
+const $=id=>document.getElementById(id),colors=['#41dfbd','#588aff','#9d8afa','#f2bf69','#8296ae'],names=['全球股票','全球债券','房地产基金','黄金','现金'];
+const field=(id,v,min=0,max=100,step='any')=>'<input type="number" required id="'+id+'" value="'+v+'" min="'+min+'" max="'+max+'" step="'+step+'">';
+$('fields').innerHTML=['人民币本金','美元本金','美元汇率','每月投入','年数','月增投对比'].map((t,i)=>'<label>'+t+field('p'+i,[50000,5000,7,2000,20,500][i],[0,0,.01,0,1,0][i],[1e9,1e9,100,1e7,60,1e7][i],i===4?1:'any')+'</label>').join('');
+$('assets').innerHTML=names.map((n,i)=>'<article><span><i style="background:'+colors[i]+'"></i>'+n+'</span>'+field('w'+i,[50,25,5,10,10][i])+field('r'+i,[6,3,4,3,2][i],-99,50)+'</article>').join('');
+const inputs=[...document.querySelectorAll('input[type=number]')],values=()=>inputs.map(x=>+x.value),defaults=values(),key='compound-v1',fmt=n=>(n/10000).toFixed(2);
+function run(){
+let [c,u,f,m,y,d,...a]=values(),w=names.map((_,i)=>a[i*2]),sum=w.reduce((s,v)=>s+v,0);
+let bad=inputs.some(x=>!x.checkValidity())||Math.abs(sum-100)>1e-6;
+$('hint').textContent=bad?'请检查数值，权重合计须为 100%（当前 '+sum.toFixed(2)+'%）':'';
+$('save').disabled=bad;document.querySelector('section').style.visibility=bad?'hidden':'visible';$('rate').textContent='';$('bar').innerHTML='';if(bad)return;
+$('bar').innerHTML=w.map((v,i)=>'<div style="width:'+v+'%;background:'+colors[i]+'"></div>').join('');
+let r=w.reduce((s,v,i)=>s+v/100*((1+a[i*2+1]/100)**(1/12)-1),0);
+$('rate').textContent='组合假设年化 '+(((1+r)**12-1)*100).toFixed(2)+'% · 可自行修改';
+let start=c+u*f,b=start,extra=0,B=[b],C=[b];
+for(let j=1;j<=12*y;j++){b=b*(1+r)+m;extra=extra*(1+r)+d;if(j%12===0){B.push(b);C.push(start+j*m)}}
+$('period').textContent=y+' 年模拟';$('cost').textContent=fmt(C[y]);$('end').textContent=fmt(b);$('gain').textContent=fmt(b-C[y]);
+$('cursor').max=y;let k=Math.min(y,+$('cursor').value);$('yr').textContent=k;
+$('read').textContent='资产 '+fmt(B[k])+' 万　投入 '+fmt(C[k])+' 万　收益 '+fmt(B[k]-C[k])+' 万';
+$('diff').textContent='每月多投 '+d+' 元，'+y+' 年后期末资产相差 '+fmt(extra)+' 万元，其中新增本金 '+fmt(d*y*12)+' 万元，收益差额 '+fmt(extra-d*y*12)+' 万元。';
+let top=Math.max(...B,...C,1)*1.08,X=i=>80+550*i/y,Y=v=>244-220*v/top,line=A=>A.map((v,i)=>X(i)+','+Y(v)).join(' '),s='';
+for(let i=0;i<=4;i++){let h=244-55*i;s+='<path stroke="#29374c" d="M80 '+h+'H630"/><text x="73" y="'+(h+4)+'" text-anchor="end">'+fmt(top*i/4)+'</text>'}
+for(let i=0;i<=y;i++)if(i===y||i%Math.ceil(y/5)===0&&y-i>=Math.ceil(y/10))s+='<text x="'+X(i)+'" y="267" text-anchor="middle">'+i+'年</text>';
+$('plot').innerHTML='<g fill="#93a6c1" font-size="13">'+s+'</g><polygon fill="#41dfbd12" points="80,244 '+line(B)+' 630,244"/><g fill="none" stroke-width="3"><polyline stroke="#41dfbd" points="'+line(B)+'"/><polyline stroke="#98a9c6" stroke-dasharray="5 6" points="'+line(C)+'"/></g><path stroke="#687d9b" d="M'+X(k)+' 20V244"/><circle fill="#41dfbd" cx="'+X(k)+'" cy="'+Y(B[k])+'" r="5"/>';
+}
+function load(a){inputs.forEach((x,i)=>x.value=a[i]);run()}
+document.oninput=e=>{if(e.target.id!=='cursor')$('status').textContent='当前修改尚未保存 · 人民币计价';run()};
+$('reset').onclick=()=>{load(defaults);$('status').textContent='示例方案 · 未保存'};
+$('save').onclick=()=>{try{localStorage.setItem(key,JSON.stringify(values()));$('status').textContent='已保存至当前浏览器'}catch{$('status').textContent='浏览器禁止存储，未保存'}};
+run();try{let a=JSON.parse(localStorage.getItem(key));if(a?.length===inputs.length){load(a);$('status').textContent='已读取本机方案'}}catch{}
+</script></html>
